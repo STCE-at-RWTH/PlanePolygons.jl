@@ -387,19 +387,34 @@ _last_point(arr::AbstractArray{T}) where {T} = Point{T}(arr[end-1], arr[end])
 _last_point(arr::AbstractArray{Point{T}}) where {T} = last(arr)
 
 """
-Determine if `point` belongs in the output polygon `out` 
+Determine if `point` belongs in the output polygon `out`, then push `point` to `out` if that is the case.
 """
 function _push_to_output_polygon!(out, point, poly_in, ℓ_in)
-    if !(
+    if (
         _point_exists(point) &&
         point_in_right_half_plane(ℓ_in, point) &&
-        point_inside(poly_in, point)
+        point_inside(poly_in, point) &&
+        (isempty(out) || !is_in_neighborhood(point, _last_point(out)))
     )
-        return
-    end
-    if (isempty(out) || !is_in_neighborhood(point, _last_point(out)))
         _push_point!(out, point)
     end
+end
+
+function cut_poly_with_line!(out, poly::ClockwiseOrientedPolygon{T}, ℓ) where {T}
+    isect_pts = poly_line_intersections(poly, ℓ)
+    if !_cut_yields_new_poly(poly, isect_pts)
+        append!(out, edge_starts(poly))
+        return out
+    end
+    foreach(Iterators.flatten(zip(edge_starts(poly), isect_pts))) do point
+        _push_to_output_polygon!(out, point, poly, ℓ)
+    end
+    if isempty(out)
+        push!(out, _POINT_DOES_NOT_EXIST(T))
+    elseif is_in_neighborhood(first(out), last(out))
+        deleteat!(out, lastindex(out))
+    end
+    return out
 end
 
 """
@@ -410,25 +425,12 @@ Cuts polygon `poly` with the line ``\\ell``. Keeps the polygon on the _right_ si
 Returns the input polygon if the line does not cut the polygon.
 """
 function cut_poly_with_line(poly::ClockwiseOrientedPolygon{T}, ℓ) where {T}
-    isect_pts = poly_line_intersections(poly, ℓ)
-    if !_cut_yields_new_poly(poly, isect_pts)
-        return ClosedPolygon(poly)
-    end
-    new_pts_right = Point{T}[]
-    sizehint!(new_pts_right, num_vertices(poly) + 2)
-    foreach(Iterators.flatten(zip(edge_starts(poly), isect_pts))) do point
-        _push_to_output_polygon!(new_pts_right, point, poly, ℓ)
-    end
-    polyR = if isempty(new_pts_right)
-        ClosedPolygon([Point(T(NaN), T(NaN))])
-    elseif is_in_neighborhood(first(new_pts_right), last(new_pts_right))
-        ClosedPolygon(new_pts_right[1:end-1])
-    else
-        ClosedPolygon(new_pts_right)
-    end
-    return polyR
+    res_pts = Point{T}[]
+    sizehint!(res_pts, num_vertices(poly) + 1)
+    return ClosedPolygon(cut_poly_with_line!(res_pts, poly, ℓ))
 end
 
+# the hecc is this
 function cut_poly_with_line(poly, ℓ)
     T = _numeric_dtype(poly)
     isect_pts = poly_line_intersections(poly, ℓ)
@@ -490,7 +492,6 @@ end
     are_polygons_intersection(poly1, poly2)
 
 Is the area of the intersection of `poly1` and `poly2` greater than zero?
-
 """
 function are_polygons_intersecting(poly1, poly2;)
     has_separating_axis = any(
@@ -502,13 +503,43 @@ end
 
 """
 Cut `poly1` repeatedly with the edges of `poly2`.
+
+(using `out` and `buf` to store intermediate results.)
 """
-function _apply_cuts(poly1, poly2)
-    res = poly1
+function _apply_cuts!(out, buf, poly1, poly2)
+    empty!(buf)
+    append!(buf, edge_starts(poly1))
     for ℓ ∈ edge_lines(poly2)
-        res = cut_poly_with_line(res, ℓ)
+        empty!(out)
+        cut_poly_with_line!(out, ClosedPolygon(buf), ℓ)
+        empty!(buf)
+        append!(buf, out)
     end
-    return res
+    return out
+end
+
+function poly_intersection!(
+    out,
+    buf,
+    poly1::ClockwiseOrientedPolygon{T},
+    poly2::ClockwiseOrientedPolygon{T},
+) where {T}
+    if !are_polygons_intersecting(poly1, poly2)
+        empty!(out)
+        push!(out, _POINT_DOES_NOT_EXIST(T))
+        return out
+    end
+    return _apply_cuts!(out, buf, poly1, poly2)
+end
+
+function poly_intersection!(
+    out,
+    poly1::ClockwiseOrientedPolygon{T},
+    poly2::ClockwiseOrientedPolygon{T},
+) where {T}
+    working_buf = Point{T}[]
+    sizehint!(working_buf, num_vertices(poly1) + num_vertices(poly2))
+    return _apply_cuts!(out, working_buf, poly1, poly2)
 end
 
 """
@@ -520,18 +551,10 @@ function poly_intersection(
     poly1::ClockwiseOrientedPolygon{T},
     poly2::ClockwiseOrientedPolygon{T},
 ) where {T}
-    if !are_polygons_intersecting(poly1, poly2)
-        return ClosedPolygon(_POINT_DOES_NOT_EXIST(T))
-    end
-    return _apply_cuts(poly1, poly2)
-end
-
-function poly_intersection(poly1, poly2)
-    T = eltype(first(edge_starts(poly1)))
-    if !are_polygons_intersecting(poly1, poly2)
-        return [_POINT_DOES_NOT_EXIST(T)...]
-    end
-    return _apply_cuts(poly1, poly2)
+    out = Point{T}[]
+    sizehint!(out, num_vertices(poly1) + num_vertices(poly2))
+    poly_intersection!(out, poly1, poly2)
+    return ClosedPolygon(out)
 end
 
 function _renumber_edge_starts(poly, new_begin)
@@ -542,6 +565,11 @@ function _renumber_edge_starts(poly, new_begin)
     ))
 end
 
+"""
+    polygons_equal(p1, p2)
+
+Test if `p1` and `p2` are the same polygon.
+"""
 function polygons_equal(p1, p2)
     if num_vertices(p1) != num_vertices(p2)
         return false
