@@ -546,6 +546,8 @@ end
     poly_intersection(poly1, poly2)
 
 Returns the portion of `poly1` also contained by `poly2`.
+
+`poly_intersection!` is also available if memory allocations are of concern, but that code is _slower_ for some reason?
 """
 function poly_intersection(
     poly1::ClockwiseOrientedPolygon{T},
