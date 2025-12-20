@@ -44,6 +44,8 @@ Methods
 - `line_intersect(ℓ1, ℓ2)`
 - `lines_parallel(ℓ1, ℓ2)`
 - `lines_coincident(ℓ1, ℓ2)`
+
+Line{T} is callable.
 """
 struct Line{T}
     p::Point{T}
@@ -52,6 +54,15 @@ end
 
 function Line(data::SVector{4,T}) where {T}
     return Line(Point(data[1], data[2]), Vec(data[3], data[4]))
+end
+
+"""
+  (ℓ::Line)(t)
+
+For a Line `ℓ`, compute `point_on(ℓ) + t*direction_of(ℓ)`.
+"""
+function (ℓ::Line{T})(t) where {T}
+    return point_on(ℓ) + t * direction_of(ℓ)
 end
 
 """
