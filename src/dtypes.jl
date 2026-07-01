@@ -3,10 +3,10 @@
 
 Alias for SVector{2, T}. Semantically represents a point in 2-D space.
 """
-const Point{T} = SVector{2,T}
+const Point{T} = SVector{2, T}
 
 struct DoesNotExist{T} end
-const PointMayExist{T} = Union{Point{T},Point{DoesNotExist{T}}}
+const PointMayExist{T} = Union{Point{T}, Point{DoesNotExist{T}}}
 
 Base.zero(::DoesNotExist{T}) where {T} = zero(T)
 Base.zero(::Type{DoesNotExist{T}}) where {T} = zero(T)
@@ -23,7 +23,7 @@ _point_exists(pt::Point{T}) where {T} = !any(isnan, pt)
 
 Alias for SVector{2, T}. Semantically represents a vector in 2-D space.
 """
-const Vec{T} = SVector{2,T}
+const Vec{T} = SVector{2, T}
 
 """
     Line{T}
@@ -52,7 +52,7 @@ struct Line{T}
     dir::Vec{T}
 end
 
-function Line(data::SVector{4,T}) where {T}
+function Line(data::SVector{4, T}) where {T}
     return Line(Point(data[1], data[2]), Vec(data[3], data[4]))
 end
 
@@ -70,18 +70,20 @@ end
 
 Get a point on the line `ℓ`.
 """
-@inline function point_on(ℓ::Line{T}) where {T}
+function point_on(ℓ::Line{T}) where {T}
     return ℓ.p
 end
+point_on(v::Vec) = zero(v)
 
 """
     direction_of(ℓ)
 
-Get a vector parallel to `ℓ`.
+Get a vector parallel to `ℓ` or `v`.
 """
-@inline function direction_of(ℓ::Line{T}) where {T}
+function direction_of(ℓ::Line{T}) where {T}
     return ℓ.dir
 end
+direction_of(v::Vec) = v
 
 """
     _flatten(ℓ::Line{T}) where {T}
@@ -89,7 +91,7 @@ end
 Flatten `ℓ` and convert it into a 4-element `SVector{T}`.
 """
 function _flatten(ℓ::Line{T}) where {T}
-    return SVector{4,T}(ℓ.p..., ℓ.dir...)
+    return SVector{4, T}(ℓ.p..., ℓ.dir...)
 end
 
 function point_on(ℓ)
@@ -159,9 +161,9 @@ struct ClosedPolygon{T} <: ClockwiseOrientedPolygon{T}
 end
 
 num_vertices(p::ClosedPolygon) = length(p.pts)
-edge_starts(p::ClosedPolygon) = (p.pts[i] for i = 1:num_vertices(p))
+edge_starts(p::ClosedPolygon) = (p.pts[i] for i in 1:num_vertices(p))
 function edge_ends(p::ClosedPolygon)
-    return (i == num_vertices(p) ? p.pts[1] : p.pts[i+1] for i = 1:num_vertices(p))
+    return (i == num_vertices(p) ? p.pts[1] : p.pts[i + 1] for i in 1:num_vertices(p))
 end
 
 function ClosedPolygon(pts::Vararg{Point{T}}) where {T}
@@ -188,7 +190,7 @@ function _flatten(poly::ClosedPolygon{T}) where {T}
     return copy(reinterpret(T, poly.pts))
 end
 
-abstract type SizedClockwiseOrientedPolygon{NV,T} <: ClockwiseOrientedPolygon{T} end
+abstract type SizedClockwiseOrientedPolygon{NV, T} <: ClockwiseOrientedPolygon{T} end
 
 num_vertices(::SizedClockwiseOrientedPolygon{NV}) where {NV} = NV
 
@@ -197,19 +199,21 @@ num_vertices(::SizedClockwiseOrientedPolygon{NV}) where {NV} = NV
 
 Closed, clockwise oriented polygon with a fixed number of vertices.
 """
-struct SClosedPolygon{NV,T} <: SizedClockwiseOrientedPolygon{NV,T}
-    pts::SVector{NV,Point{T}}
+struct SClosedPolygon{NV, T} <: SizedClockwiseOrientedPolygon{NV, T}
+    pts::SVector{NV, Point{T}}
 end
 
 function SClosedPolygon(pts::Vararg{Point})
     return SClosedPolygon(SVector(pts...))
 end
 
-function SClosedPolygon(data::SVector{TWONV,T}) where {TWONV,T}
+function SClosedPolygon(data::SVector{TWONV, T}) where {TWONV, T}
     NV = TWONV ÷ 2
-    pts = SVector(ntuple(NV) do i
-        Point(data[2*i-1], data[2*i])
-    end)
+    pts = SVector(
+        ntuple(NV) do i
+            Point(data[2 * i - 1], data[2 * i])
+        end
+    )
     return SClosedPolygon(pts)
 end
 
@@ -217,55 +221,55 @@ function edge_starts(p::SClosedPolygon)
     return p.pts
 end
 
-function edge_ends(p::SClosedPolygon{NV,T}) where {NV,T}
+function edge_ends(p::SClosedPolygon{NV, T}) where {NV, T}
     return p.pts[SVector(ntuple(i -> i + 1, NV - 1)..., 1)]
 end
 
-function _flatten(p::SClosedPolygon{NV,T}) where {NV,T}
+function _flatten(p::SClosedPolygon{NV, T}) where {NV, T}
     return reduce(vcat, p.pts)
 end
 
-struct MClosedPolygon{NV,T} <: SizedClockwiseOrientedPolygon{NV,T}
-    pts::MVector{NV,Point{T}}
+struct MClosedPolygon{NV, T} <: SizedClockwiseOrientedPolygon{NV, T}
+    pts::MVector{NV, Point{T}}
 end
 
-function MClosedPolygon(pts::Vararg{Point{T},N}) where {T,N}
-    return MClosedPolygon{N,T}(MVector(pts...))
+function MClosedPolygon(pts::Vararg{Point{T}, N}) where {T, N}
+    return MClosedPolygon{N, T}(MVector(pts...))
 end
 
-function MClosedPolygon(data::MVector{TWONV,T}) where {TWONV,T}
+function MClosedPolygon(data::MVector{TWONV, T}) where {TWONV, T}
     NV = TWONV ÷ 2
-    return MClosedPolygon(ntuple(i -> Point(data[2*i-1], data[2*i]), NV)...)
+    return MClosedPolygon(ntuple(i -> Point(data[2 * i - 1], data[2 * i]), NV)...)
 end
 
 function edge_starts(p::MClosedPolygon{NV}) where {NV}
-    return (p.pts[i] for i = 1:NV)
+    return (p.pts[i] for i in 1:NV)
 end
 
 function edge_ends(p::MClosedPolygon{NV}) where {NV}
-    return (i == num_vertices(p) ? p.pts[1] : p.pts[i+1] for i = 1:NV)
+    return (i == num_vertices(p) ? p.pts[1] : p.pts[i + 1] for i in 1:NV)
 end
 
 ##
 # FLATTEN AND RECONSTRUCT
 ##
 
-function _flatten(poly::MClosedPolygon{NV,T}) where {NV,T}
-    return MVector{2 * NV,T}(reduce(vcat, edge_starts(poly)))
+function _flatten(poly::MClosedPolygon{NV, T}) where {NV, T}
+    return MVector{2 * NV, T}(reduce(vcat, edge_starts(poly)))
 end
 
-_unflatten_polygon(data::SVector{TWONV,T}) where {TWONV,T} = SClosedPolygon(data)
-_unflatten_polygon(data::MVector{TWONV,T}) where {TWONV,T} = MClosedPolygon(data)
+_unflatten_polygon(data::SVector{TWONV, T}) where {TWONV, T} = SClosedPolygon(data)
+_unflatten_polygon(data::MVector{TWONV, T}) where {TWONV, T} = MClosedPolygon(data)
 
 function _unflatten_polygon(data::Vector{T}) where {T}
-    ClosedPolygon(copy(reinterpret(Point{T}, data)))
+    return ClosedPolygon(copy(reinterpret(Point{T}, data)))
 end
 
 ##
 # WACKY NONSENSE
-## 
+##
 
-function num_vertices(::SVector{TWONV,T}) where {TWONV,T}
+function num_vertices(::SVector{TWONV, T}) where {TWONV, T}
     if isodd(TWONV)
         throw(
             ArgumentError(
@@ -277,7 +281,7 @@ function num_vertices(::SVector{TWONV,T}) where {TWONV,T}
     end
 end
 
-function edge_starts(poly_data::SVector{TWONV,T}) where {TWONV,T}
+function edge_starts(poly_data::SVector{TWONV, T}) where {TWONV, T}
     if isodd(TWONV)
         throw(
             ArgumentError(
@@ -285,13 +289,15 @@ function edge_starts(poly_data::SVector{TWONV,T}) where {TWONV,T}
             ),
         )
     else
-        return SVector{div(TWONV, 2),Point{T}}((
-            Point{T}(poly_data[i], poly_data[i+1]) for i ∈ 1:2:TWONV
-        ))
+        return SVector{div(TWONV, 2), Point{T}}(
+            (
+                Point{T}(poly_data[i], poly_data[i + 1]) for i in 1:2:TWONV
+            )
+        )
     end
 end
 
-function edge_ends(poly_data::SVector{TWONV,T}) where {TWONV,T}
+function edge_ends(poly_data::SVector{TWONV, T}) where {TWONV, T}
     if isodd(TWONV)
         throw(
             ArgumentError(
@@ -299,19 +305,21 @@ function edge_ends(poly_data::SVector{TWONV,T}) where {TWONV,T}
             ),
         )
     else
-        return SVector{div(TWONV, 2),Point{T}}((
-            begin
-                if i == TWONV - 1
-                    Point{T}(poly_data[1], poly_data[2])
-                else
-                    Point{T}(poly_data[i+2], poly_data[i+3])
-                end
-            end for i ∈ 1:2:TWONV
-        ))
+        return SVector{div(TWONV, 2), Point{T}}(
+            (
+                begin
+                        if i == TWONV - 1
+                            Point{T}(poly_data[1], poly_data[2])
+                    else
+                            Point{T}(poly_data[i + 2], poly_data[i + 3])
+                    end
+                    end for i in 1:2:TWONV
+            )
+        )
     end
 end
 
-function num_vertices(::MVector{TWONV,T}) where {TWONV,T}
+function num_vertices(::MVector{TWONV, T}) where {TWONV, T}
     if isodd(TWONV)
         throw(
             ArgumentError(
@@ -323,7 +331,7 @@ function num_vertices(::MVector{TWONV,T}) where {TWONV,T}
     end
 end
 
-function edge_starts(poly_data::MVector{TWONV,T}) where {TWONV,T}
+function edge_starts(poly_data::MVector{TWONV, T}) where {TWONV, T}
     if isodd(TWONV)
         throw(
             ArgumentError(
@@ -331,11 +339,11 @@ function edge_starts(poly_data::MVector{TWONV,T}) where {TWONV,T}
             ),
         )
     else
-        return (Point{T}(poly_data[i], poly_data[i+1]) for i ∈ 1:2:TWONV)
+        return (Point{T}(poly_data[i], poly_data[i + 1]) for i in 1:2:TWONV)
     end
 end
 
-function edge_ends(poly_data::MVector{TWONV,T}) where {TWONV,T}
+function edge_ends(poly_data::MVector{TWONV, T}) where {TWONV, T}
     if isodd(TWONV)
         throw(
             ArgumentError(
@@ -345,12 +353,12 @@ function edge_ends(poly_data::MVector{TWONV,T}) where {TWONV,T}
     else
         return (
             begin
-                if i == TWONV - 1
-                    Point{T}(poly_data[1], poly_data[2])
+                    if i == TWONV - 1
+                        Point{T}(poly_data[1], poly_data[2])
                 else
-                    Point{T}(poly_data[i+2], poly_data[i+3])
+                        Point{T}(poly_data[i + 2], poly_data[i + 3])
                 end
-            end for i ∈ 1:2:TWONV
+                end for i in 1:2:TWONV
         )
     end
 end
@@ -377,7 +385,7 @@ function edge_starts(poly_data::Vector{T}) where {T}
             ),
         )
     else
-        return (Point{T}(poly_data[i], poly_data[i+1]) for i ∈ 1:2:two_nv)
+        return (Point{T}(poly_data[i], poly_data[i + 1]) for i in 1:2:two_nv)
     end
 end
 
@@ -392,12 +400,12 @@ function edge_ends(poly_data::Vector{T}) where {T}
     else
         return (
             begin
-                if i == two_nv - 1
-                    Point{T}(poly_data[1], poly_data[2])
+                    if i == two_nv - 1
+                        Point{T}(poly_data[1], poly_data[2])
                 else
-                    Point{T}(poly_data[i+2], poly_data[i+3])
+                        Point{T}(poly_data[i + 2], poly_data[i + 3])
                 end
-            end for i ∈ 1:2:two_nv
+                end for i in 1:2:two_nv
         )
     end
 end

@@ -3,7 +3,7 @@
 
 Syntatically represents an orthonormal basis for ``\\mathbb{R}^2``. 
 """
-Basis{T} = SMatrix{2,2,T,4}
+Basis{T} = SMatrix{2, 2, T, 4}
 
 """
   orthonormal_basis(x)
@@ -16,7 +16,7 @@ function orthonormal_basis(x)
     return hcat(x̂, ŷ)
 end
 
-# helper function 
+# helper function
 function _hcat_and_normalize(e...)
     return mapreduce(normalize, hcat, e)
 end

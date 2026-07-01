@@ -15,8 +15,8 @@ Test if both `p0` and `p1` exist and are sufficiently near each other.
 function is_in_neighborhood(p0, p1)
     return (
         _point_exists(p0) &&
-        _point_exists(p1) &&
-        isapprox(norm(p1 - p0), 0; atol = _HOW_CLOSE_IS_TOO_CLOSE)
+            _point_exists(p1) &&
+            isapprox(norm(p1 - p0), 0; atol = _HOW_CLOSE_IS_TOO_CLOSE)
     )
 end
 
@@ -29,7 +29,7 @@ function vectors_parallel(u, v)
     scalarprod2 = (u ⋅ v)^2
     norm2prod = (u[1]^2 + u[2]^2) * (v[1]^2 + v[2]^2)
     return isapprox(scalarprod2, norm2prod; atol = _HOW_CLOSE_IS_TOO_CLOSE) ||
-           isapprox(scalarprod2, -1 * norm2prod; atol = _HOW_CLOSE_IS_TOO_CLOSE)
+        isapprox(scalarprod2, -1 * norm2prod; atol = _HOW_CLOSE_IS_TOO_CLOSE)
 end
 
 """
@@ -75,22 +75,56 @@ function are_points_collinear_between(a, b, others...)
 end
 
 """
+    projected_component(a, b)
     projected_component(ℓ, pt)
 
-What is the projected length from the base point of `ℓ` to the projection of point `pt` onto `ℓ`?
+1. What is the length of the vector projection of `a` onto `b`?
+2. What is the projected length from the base point of `ℓ` to the projection of point `pt` onto `ℓ`?
+
+!!! warning
+
+    Interface is confusing and opposite between the two methods.
 """
+function projected_component(a::Vec, b::Vec)
+    return dot(a, b) / dot(b, b)
+end
+
 function projected_component(ℓ, pt)
     v = pt - point_on(ℓ)
-    return (v ⋅ direction_of(ℓ)) / (direction_of(ℓ) ⋅ direction_of(ℓ))
+    return projected_component(v, direction_of(ℓ))
 end
 
 """
-    project_point_onto(ℓ, pt)
+    vector_projection(a, b)
 
-Project point `pt` onto line `ℓ`.
+Compute the vector projection of `a` onto `b`.
 """
-function project_point_onto(ℓ, pt)
-    return point_on(ℓ) + direction_of(ℓ) * projected_component(ℓ, pt)
+function vector_projection(a, b::Vec)
+    return projected_component(a, b) * b
+end
+
+function vector_projection(pt, ℓ)
+    return point_on(ℓ) + projected_component(ℓ, pt) * direction_of(ℓ)
+end
+
+# """
+#     project_point_onto(ℓ, pt)
+#
+# Project point `pt` onto line `ℓ`.
+# """
+# function project_point_onto(ℓ, pt)
+#     return point_on(ℓ) + direction_of(ℓ) * projected_component(ℓ, pt)
+# end
+
+@deprecate project_point_onto(ℓ, pt) vector_projection(pt, ℓ) true
+
+"""
+    orthogonal_projection(a, b)
+
+Compute the orthogonal projection (vector rejection) of `a` onto `b`.
+"""
+function orthogonal_projection(a, b::Vec)
+    return a - vector_projection(a, b)
 end
 
 """
@@ -109,7 +143,7 @@ Test if two lines are coincendent.
 """
 function lines_coincident(ℓ1, ℓ2)
     return is_other_point_on_line(ℓ1, point_on(ℓ2)) &&
-           vectors_parallel(direction_of(ℓ1), direction_of(ℓ2))
+        vectors_parallel(direction_of(ℓ1), direction_of(ℓ2))
 end
 
 """
@@ -162,7 +196,7 @@ and
     \\vec u + s\\vec v
 ``.
 """
-function line_intersect(p::Point, q::Vec, u::Point, v::Vec;)
+function line_intersect(p::Point, q::Vec, u::Point, v::Vec)
     return line_intersect(Line(p, q), Line(u, v))
 end
 
@@ -200,7 +234,7 @@ end
 
 Test if the point `point` is to the left of the hyperplane defined by the line `ℓ`.
 """
-function point_in_left_half_plane(ℓ, pt;)
+function point_in_left_half_plane(ℓ, pt)
     return (is_other_point_on_line(ℓ, pt) || !point_in_right_half_plane(ℓ, pt))
 end
 
@@ -209,7 +243,7 @@ end
 
 Test if the point `pt` is to the left of line `ℓ` but not on line `ℓ`.
 """
-function point_in_left_half_plane_strict(ℓ, pt;)
+function point_in_left_half_plane_strict(ℓ, pt)
     return !point_in_right_half_plane(ℓ, pt)
 end
 
@@ -224,11 +258,11 @@ function edge_directions(poly)
     end
 end
 
-function edge_directions(poly::SVector{TWONV,T}) where {TWONV,T}
+function edge_directions(poly::SVector{TWONV, T}) where {TWONV, T}
     return edge_ends(poly) - edge_starts(poly)
 end
 
-function edge_directions(poly::SClosedPolygon{NV,T}) where {NV,T}
+function edge_directions(poly::SClosedPolygon{NV, T}) where {NV, T}
     return edge_ends(poly) - edge_starts(poly)
 end
 
@@ -244,20 +278,20 @@ function edge_lines(poly::ClockwiseOrientedPolygon)
     end
 end
 
-# default method 
+# default method
 function edge_lines(poly)
     return Iterators.map(edge_starts(poly), edge_ends(poly)) do a, b
         return vcat(a, b - a)
     end
 end
 
-function edge_lines(poly::SClosedPolygon{NV,T}) where {NV,T}
+function edge_lines(poly::SClosedPolygon{NV, T}) where {NV, T}
     return mapreduce(vcat, edge_starts(poly), edge_ends(poly)) do a, b
         return SVector(Line(a, b - a))
     end
 end
 
-function edge_lines(poly::SVector{TWONV,T}) where {TWONV,T}
+function edge_lines(poly::SVector{TWONV, T}) where {TWONV, T}
     return map(edge_starts(poly), edge_ends(poly)) do a, b
         return SVector(a..., (b - a)...)
     end
@@ -267,11 +301,11 @@ function edge_tangents(poly)
     return Iterators.map(normalize, edge_directions(poly))
 end
 
-function edge_tangents(poly::SVector{TWONV,T}) where {TWONV,T}
+function edge_tangents(poly::SVector{TWONV, T}) where {TWONV, T}
     return map(normalize, edge_directions(poly))
 end
 
-function edge_tangents(poly::SClosedPolygon{NV,T}) where {NV,T}
+function edge_tangents(poly::SClosedPolygon{NV, T}) where {NV, T}
     return map(normalize, edge_directions(poly))
 end
 
@@ -281,13 +315,13 @@ function inward_edge_normals(poly)
     end
 end
 
-function inward_edge_normals(poly::SVector{TWONV,T}) where {TWONV,T}
+function inward_edge_normals(poly::SVector{TWONV, T}) where {TWONV, T}
     return map(edge_tangents(poly)) do t̂
         return Point(t̂[2], -t̂[1])
     end
 end
 
-function inward_edge_normals(poly::SClosedPolygon{NV,T}) where {NV,T}
+function inward_edge_normals(poly::SClosedPolygon{NV, T}) where {NV, T}
     return map(edge_tangents(poly)) do t̂
         return Point(t̂[2], -t̂[1])
     end
@@ -297,11 +331,11 @@ function outward_edge_normals(poly)
     return Iterators.map(v -> -1 * v, inward_edge_normals(poly))
 end
 
-function outward_edge_normals(poly::SVector{TWONV,T}) where {TWONV,T}
+function outward_edge_normals(poly::SVector{TWONV, T}) where {TWONV, T}
     return map(n -> -1 * n, inward_edge_normals(poly))
 end
 
-function outward_edge_normals(poly::SClosedPolygon{NV,T}) where {NV,T}
+function outward_edge_normals(poly::SClosedPolygon{NV, T}) where {NV, T}
     return map(n -> -1 * n, inward_edge_normals(poly))
 end
 
@@ -332,7 +366,7 @@ Computes the area of clockwise-oriented polygon `poly`.
 """
 function poly_area(poly)
     twoA = zero(_numeric_dtype(poly))
-    for (p1, p2) ∈ zip(edge_starts(poly), edge_ends(poly))
+    for (p1, p2) in zip(edge_starts(poly), edge_ends(poly))
         twoA -= p1[1] * p2[2] - p1[2] * p2[1]
     end
     return twoA / 2
@@ -351,13 +385,13 @@ function poly_line_intersections(poly, ℓ)
 end
 
 # these specializations may not help if the line doesn't intersect the polygon
-function poly_line_intersections(poly::SVector{TWONV,T}, ℓ) where {TWONV,T}
+function poly_line_intersections(poly::SVector{TWONV, T}, ℓ) where {TWONV, T}
     return map(edge_lines(poly)) do ℓ1
         line_intersect(ℓ, ℓ1)
     end
 end
 
-function poly_line_intersections(poly::SClosedPolygon{NV,T}, ℓ) where {NV,T}
+function poly_line_intersections(poly::SClosedPolygon{NV, T}, ℓ) where {NV, T}
     return map(edge_lines(poly)) do ℓ1
         line_intersect(ℓ, ℓ1)
     end
@@ -373,29 +407,29 @@ end
 Push a point onto the collection in the appropriate way.
 """
 function _push_point!(out::AbstractArray{Point{T}}, point::Point{T}) where {T}
-    push!(out, point)
+    return push!(out, point)
 end
 
 function _push_point!(out::AbstractArray{T}, point::Point{T}) where {T}
-    push!(out, point...)
+    return push!(out, point...)
 end
 
 """
 Get the last point in an array of points.
 """
-_last_point(arr::AbstractArray{T}) where {T} = Point{T}(arr[end-1], arr[end])
+_last_point(arr::AbstractArray{T}) where {T} = Point{T}(arr[end - 1], arr[end])
 _last_point(arr::AbstractArray{Point{T}}) where {T} = last(arr)
 
 """
 Determine if `point` belongs in the output polygon `out`, then push `point` to `out` if that is the case.
 """
 function _push_to_output_polygon!(out, point, poly_in, ℓ_in)
-    if (
-        _point_exists(point) &&
-        point_in_right_half_plane(ℓ_in, point) &&
-        point_inside(poly_in, point) &&
-        (isempty(out) || !is_in_neighborhood(point, _last_point(out)))
-    )
+    return if (
+            _point_exists(point) &&
+                point_in_right_half_plane(ℓ_in, point) &&
+                point_inside(poly_in, point) &&
+                (isempty(out) || !is_in_neighborhood(point, _last_point(out)))
+        )
         _push_point!(out, point)
     end
 end
@@ -445,19 +479,19 @@ function cut_poly_with_line(poly, ℓ)
     if isempty(new_data)
         return [_POINT_DOES_NOT_EXIST(T)..., _POINT_DOES_NOT_EXIST(T)...]
     elseif is_in_neighborhood(
-        Point(new_data[1], new_data[2]),
-        Point(new_data[end-1], new_data[end]),
-    )
+            Point(new_data[1], new_data[2]),
+            Point(new_data[end - 1], new_data[end]),
+        )
         deleteat!(new_data, (lastindex(new_data) - 1, lastindex(new_data)))
     end
     return new_data
 end
-# 
+#
 
 function _poly_image(ℓ, poly)
     a = typemax(eltype(direction_of(ℓ)))
     b = typemin(eltype(direction_of(ℓ)))
-    for pt ∈ edge_starts(poly)
+    for pt in edge_starts(poly)
         v = projected_component(ℓ, pt)
         a = min(a, v)
         b = max(b, v)
@@ -475,7 +509,7 @@ function _separating_axis(n, poly1, poly2)
 
     # @show ℓ, (p1_L, p1_R), (p2_L, p2_R)
     if p1_max < p2_min || isapprox(p1_max, p2_min; atol = _HOW_CLOSE_IS_TOO_CLOSE)
-        # largest projection of p1 is less than smallest projection of p2 
+        # largest projection of p1 is less than smallest projection of p2
         # OR they are approx equal => axis separates
         return true
     elseif p2_max < p1_min || isapprox(p1_min, p2_max; atol = _HOW_CLOSE_IS_TOO_CLOSE)
@@ -493,7 +527,7 @@ end
 
 Is the area of the intersection of `poly1` and `poly2` greater than zero?
 """
-function are_polygons_intersecting(poly1, poly2;)
+function are_polygons_intersecting(poly1, poly2)
     has_separating_axis = any(
         n -> _separating_axis(n, poly1, poly2),
         Iterators.flatten((outward_edge_normals(poly1), outward_edge_normals(poly2))),
@@ -509,7 +543,7 @@ Cut `poly1` repeatedly with the edges of `poly2`.
 function _apply_cuts!(out, buf, poly1, poly2)
     empty!(buf)
     append!(buf, edge_starts(poly1))
-    for ℓ ∈ edge_lines(poly2)
+    for ℓ in edge_lines(poly2)
         empty!(out)
         cut_poly_with_line!(out, ClosedPolygon(buf), ℓ)
         empty!(buf)
@@ -519,11 +553,11 @@ function _apply_cuts!(out, buf, poly1, poly2)
 end
 
 function poly_intersection!(
-    out,
-    buf,
-    poly1::ClockwiseOrientedPolygon{T},
-    poly2::ClockwiseOrientedPolygon{T},
-) where {T}
+        out,
+        buf,
+        poly1::ClockwiseOrientedPolygon{T},
+        poly2::ClockwiseOrientedPolygon{T},
+    ) where {T}
     if !are_polygons_intersecting(poly1, poly2)
         empty!(out)
         push!(out, _POINT_DOES_NOT_EXIST(T))
@@ -533,10 +567,10 @@ function poly_intersection!(
 end
 
 function poly_intersection!(
-    out,
-    poly1::ClockwiseOrientedPolygon{T},
-    poly2::ClockwiseOrientedPolygon{T},
-) where {T}
+        out,
+        poly1::ClockwiseOrientedPolygon{T},
+        poly2::ClockwiseOrientedPolygon{T},
+    ) where {T}
     working_buf = Point{T}[]
     sizehint!(working_buf, num_vertices(poly1) + num_vertices(poly2))
     return _apply_cuts!(out, working_buf, poly1, poly2)
@@ -550,9 +584,9 @@ Returns the portion of `poly1` also contained by `poly2`.
 `poly_intersection!` is also available if memory allocations are of concern, but that code is _slower_ for some reason?
 """
 function poly_intersection(
-    poly1::ClockwiseOrientedPolygon{T},
-    poly2::ClockwiseOrientedPolygon{T},
-) where {T}
+        poly1::ClockwiseOrientedPolygon{T},
+        poly2::ClockwiseOrientedPolygon{T},
+    ) where {T}
     out = Point{T}[]
     sizehint!(out, num_vertices(poly1) + num_vertices(poly2))
     poly_intersection!(out, poly1, poly2)
@@ -561,10 +595,12 @@ end
 
 function _renumber_edge_starts(poly, new_begin)
     e = edge_starts(poly)
-    return Iterators.flatten((
-        Iterators.drop(e, new_begin - 1),
-        Iterators.take(e, new_begin),
-    ))
+    return Iterators.flatten(
+        (
+            Iterators.drop(e, new_begin - 1),
+            Iterators.take(e, new_begin),
+        )
+    )
 end
 
 """
